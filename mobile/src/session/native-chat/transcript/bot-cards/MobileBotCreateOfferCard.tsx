@@ -23,6 +23,7 @@ import {
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../../../src/shared/bot-runtime-capabilities'
 import { botCreate } from '../../../../bots/bot-sheet-operations'
 import { publishHostBot, useHostBotById, useHostBotsEntry } from '../../../../bots/host-bot-store'
+import { readHostBots } from '../../../../bots/host-bots-read'
 import { mobileBotAvatarSource } from '../../../../bots/host-bot-row-facts'
 import { workspaceLineageRead, type PhoneBot } from '../../../../bots/host-bots-operations'
 import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
@@ -139,7 +140,15 @@ export function MobileBotCreateOfferCard({
   const host = useMobileBotCardHost()
   const client = host?.client ?? null
   const proposer = useHostBotById(offer.botId)
-  const bots = useHostBotsEntry(host?.hostKey ?? null)?.bots ?? NO_BOTS
+  const hostKey = host?.hostKey ?? null
+  const bots = useHostBotsEntry(hostKey)?.bots ?? NO_BOTS
+  // A chat opened before any screen read the host's bots reads them once, else the card stays its line.
+  const proposerListed = proposer !== null
+  useEffect(() => {
+    if (!proposerListed && client && hostKey) {
+      void readHostBots(client, hostKey)
+    }
+  }, [proposerListed, client, hostKey])
   const takesTemplates = useRouteCapability(BOTS_TEMPLATES_RUNTIME_CAPABILITY)
   const [open, setOpen] = useMobileNativeChatDisclosure(`bot-create-card:${cardId}`, false)
   const [busy, setBusy] = useState(false)

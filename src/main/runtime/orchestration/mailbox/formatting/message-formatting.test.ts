@@ -7,6 +7,7 @@ import {
   formatMessageBannerWithContent,
   type MessageFormattingOptions
 } from './message-formatting'
+import { orchestrationMailDisplayText } from '../../../../../shared/agent-session/view/messages/orchestration-mail-display-text'
 
 const PAIRED_LABEL = 'orca_session_id:f2d72b85-0000-4000-8000-000000000000 on MacBook Pro (7)'
 
@@ -198,5 +199,25 @@ describe('the mail header', () => {
     expect(text.split('\n')[0]).toBe('──── From: an agent on MacBook Pro (7) [HIGH] (handoff) ────')
     expect(text.slice(...content.subject)).toBe(row.subject)
     expect(text.slice(...content.body!)).toBe(row.body)
+  })
+})
+
+describe('the mail a person reads', () => {
+  it("never shows a bot request's agent-only payload, with or without its field ranges", () => {
+    const row = message({
+      to_handle: 'run:run_1',
+      type: 'question',
+      payload: JSON.stringify({
+        botRequest: { kind: 'question', answer: 'orca orchestration reply' }
+      })
+    })
+    const { text, content } = formatMessageBannerWithContent(row)
+    const mail = { messageId: row.id, runId: row.run_id, from: row.from_handle }
+    expect(orchestrationMailDisplayText(text, { ...mail, content }, false)).toBe(
+      'Review the sidebar change\n\nPlease look at the diff.'
+    )
+    expect(orchestrationMailDisplayText(text, mail, false)).toBe(
+      'Review the sidebar change\nPlease look at the diff.'
+    )
   })
 })

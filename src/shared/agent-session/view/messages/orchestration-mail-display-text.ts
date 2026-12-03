@@ -10,6 +10,21 @@ function fencedPayload(text: string): string {
   return `${fence}\n${text}\n${fence}`
 }
 
+// A bot request's payload is the receiving agent's instructions; its subject and body are the person's.
+const AGENT_ONLY_PAYLOAD_PREFIX = '{"botRequest":'
+
+function isAgentOnlyPayload(payload: string): boolean {
+  return payload.startsWith(AGENT_ONLY_PAYLOAD_PREFIX)
+}
+
+function withoutAgentOnlyPayloadLine(text: string): string {
+  const lineStart = text.lastIndexOf('\n') + 1
+  const line = text.slice(lineStart)
+  return line.startsWith(`[Payload: ${AGENT_ONLY_PAYLOAD_PREFIX}`) && line.endsWith(']')
+    ? text.slice(0, Math.max(0, lineStart - 1))
+    : text
+}
+
 /** Historical envelopes are fixed here so later agent-instruction changes cannot change the cut. */
 function historicalMailText(text: string, mail: OrchestrationMailMessage): string | undefined {
   const headerEnd = text.indexOf('\n')
@@ -35,7 +50,9 @@ function historicalMailText(text: string, mail: OrchestrationMailMessage): strin
   if (match?.[1] !== mail.messageId || replyStart < headerEnd + 10) {
     return undefined
   }
-  return collapseRepeatedReplyPrefixes(text.slice(headerEnd + 1 + 'Subject: '.length, replyStart))
+  return collapseRepeatedReplyPrefixes(
+    withoutAgentOnlyPayloadLine(text.slice(headerEnd + 1 + 'Subject: '.length, replyStart))
+  )
 }
 
 export function orchestrationMailDisplayText(
@@ -70,7 +87,7 @@ export function orchestrationMailDisplayText(
     }
     const fieldText = text.slice(start, Math.min(end, limit))
     const value = field === 'subject' ? collapseRepeatedReplyPrefixes(fieldText) : fieldText
-    if (value) {
+    if (value && !(field === 'payload' && isAgentOnlyPayload(value))) {
       parts.push(field === 'payload' ? fencedPayload(value) : value)
     }
   }
