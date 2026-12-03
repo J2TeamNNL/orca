@@ -10,17 +10,15 @@ function fencedPayload(text: string): string {
   return `${fence}\n${text}\n${fence}`
 }
 
-// A bot request's payload is the receiving agent's instructions; its subject and body are the person's.
-const AGENT_ONLY_PAYLOAD_PREFIX = '{"botRequest":'
-
-function isAgentOnlyPayload(payload: string): boolean {
-  return payload.startsWith(AGENT_ONLY_PAYLOAD_PREFIX)
-}
+// Bot request and bot answer payloads are the agents' instructions; subject and body are the person's.
+const AGENT_ONLY_PAYLOAD = /^\{(?:"botRequest"|"requestId":"[^"\\]*","botAnswer"):/
 
 function withoutAgentOnlyPayloadLine(text: string): string {
   const lineStart = text.lastIndexOf('\n') + 1
   const line = text.slice(lineStart)
-  return line.startsWith(`[Payload: ${AGENT_ONLY_PAYLOAD_PREFIX}`) && line.endsWith(']')
+  return line.startsWith('[Payload: ') &&
+    line.endsWith(']') &&
+    AGENT_ONLY_PAYLOAD.test(line.slice('[Payload: '.length))
     ? text.slice(0, Math.max(0, lineStart - 1))
     : text
 }
@@ -87,7 +85,7 @@ export function orchestrationMailDisplayText(
     }
     const fieldText = text.slice(start, Math.min(end, limit))
     const value = field === 'subject' ? collapseRepeatedReplyPrefixes(fieldText) : fieldText
-    if (value && !(field === 'payload' && isAgentOnlyPayload(value))) {
+    if (value && !(field === 'payload' && AGENT_ONLY_PAYLOAD.test(value))) {
       parts.push(field === 'payload' ? fencedPayload(value) : value)
     }
   }

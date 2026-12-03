@@ -203,14 +203,11 @@ describe('the mail header', () => {
 })
 
 describe('the mail a person reads', () => {
-  it("never shows a bot request's agent-only payload, with or without its field ranges", () => {
-    const row = message({
-      to_handle: 'run:run_1',
-      type: 'question',
-      payload: JSON.stringify({
-        botRequest: { kind: 'question', answer: 'orca orchestration reply' }
-      })
-    })
+  it.each([
+    JSON.stringify({ botRequest: { kind: 'question', answer: 'orca orchestration reply' } }),
+    JSON.stringify({ requestId: 'msg_0', botAnswer: { next: "don't repeat it" } })
+  ])("never shows a bot request or answer's agent-only payload: %s", (payload) => {
+    const row = message({ to_handle: 'run:run_1', type: 'question', payload })
     const { text, content } = formatMessageBannerWithContent(row)
     const mail = { messageId: row.id, runId: row.run_id, from: row.from_handle }
     expect(orchestrationMailDisplayText(text, { ...mail, content }, false)).toBe(
